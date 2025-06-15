@@ -5,6 +5,8 @@ use crate::NbtTag;
 use serde::de::value::SeqDeserializer;
 use serde::de::{self, DeserializeSeed, IntoDeserializer, MapAccess, SeqAccess, Visitor};
 use serde::{forward_to_deserialize_any, Deserialize};
+use std::borrow::Cow;
+use std::hint::cold_path;
 use std::io::Cursor;
 use std::io::Seek;
 use std::vec::IntoIter;
@@ -196,7 +198,13 @@ impl<'de> de::Deserializer<'de> for &mut Deserializer<'de> {
         V: Visitor<'de>,
     {
         let str = get_nbt_string(&mut self.input)?;
-        visitor.visit_string(str)
+        match str {
+            Cow::Borrowed(str) => visitor.visit_str(str),
+            Cow::Owned(str) => {
+                cold_path();
+                visitor.visit_string(str)
+            }
+        }
     }
 
     fn is_human_readable(&self) -> bool {

@@ -41,7 +41,7 @@ impl Nbt {
         }
 
         Ok(Nbt {
-            name: get_nbt_string(bytes)?,
+            name: get_nbt_string(bytes)?.to_string(),
             root_tag: NbtCompound::deserialize_content_internal(bytes)?,
         })
     }
