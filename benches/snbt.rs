@@ -14,11 +14,11 @@ fn benchmark_ser(criterion: &mut Criterion, name: &str, nbt: &Nbt) {
 
 fn benchmark(criterion: &mut Criterion) {
     let bytes = utils::read_file("tests/data/complex_player.dat", true);
-    let nbt = Nbt::read(&mut bytes.clone()).expect("Failed to parse NBT");
+    let nbt = Nbt::read(&bytes).expect("Failed to parse NBT");
     benchmark_ser(criterion, "complex_player", &nbt);
 
     let bytes = utils::read_file("tests/data/chunk.nbt", false);
-    let nbt = Nbt::read(&mut bytes.clone()).expect("Failed to parse NBT");
+    let nbt = Nbt::read(&bytes).expect("Failed to parse NBT");
     benchmark_ser(criterion, "chunk", &nbt);
 }
 

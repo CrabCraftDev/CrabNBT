@@ -1,10 +1,11 @@
-use bytes::BytesMut;
+use crab_nbt::error::Error;
 use crab_nbt::serde::arrays::IntArray;
 use crab_nbt::serde::bool::deserialize_option_bool;
-use crab_nbt::serde::de::from_bytes_unnamed;
+use crab_nbt::serde::de::{from_bytes_unnamed, from_cursor, from_cursor_unnamed};
 use crab_nbt::serde::ser::to_bytes_unnamed;
 use crab_nbt::{nbt, Nbt, NbtCompound};
 use serde::{Deserialize, Serialize};
+use std::io::Cursor;
 
 #[derive(Serialize, Deserialize, PartialEq, Debug)]
 struct Test {
@@ -47,14 +48,14 @@ fn test_serialize() {
         ]
     });
 
-    let mut bytes = to_bytes_unnamed(&test).unwrap();
-    let nbt = Nbt::read_unnamed(&mut bytes).unwrap();
+    let bytes = to_bytes_unnamed(&test).unwrap();
+    let nbt = Nbt::read_unnamed(&bytes).unwrap();
     assert_eq!(nbt, expected);
 }
 
 #[test]
 fn test_deserialize() {
-    let mut test = BytesMut::from(
+    let test = Vec::from(
         &nbt!("", {
             "str": "hi ❤️",
             "boolean": false,
@@ -76,7 +77,7 @@ fn test_deserialize() {
         sub_vec: Vec::new(),
     };
 
-    let parsed: Test = from_bytes_unnamed(&mut test).unwrap();
+    let parsed: Test = from_bytes_unnamed(&test).unwrap();
     assert_eq!(expected, parsed);
 }
 
@@ -99,7 +100,7 @@ fn boolean_flatten() {
         NbtCompound::from_iter([("bold".to_owned(), false.into())]),
     );
 
-    let parsed: Outer = from_bytes_unnamed(&mut nbt.write_unnamed()).unwrap();
+    let parsed: Outer = from_bytes_unnamed(&nbt.write_unnamed()).unwrap();
 
     assert_eq!(
         parsed,
@@ -107,4 +108,33 @@ fn boolean_flatten() {
             content: InnerBool { bold: Some(false) },
         }
     )
+}
+
+#[test]
+fn from_cursor_error_advances_position() {
+    // Root compound with an empty name and an "int" field containing a string instead of an int
+    let bytes: &[u8] = b"\x0a\x00\x00\x08\x00\x03int\x00\x01x\x00";
+    let mut cursor = Cursor::new(bytes);
+    assert!(from_cursor::<Inner>(&mut cursor).is_err());
+    assert_eq!(cursor.position() as usize, bytes.len() - 1);
+}
+
+#[test]
+fn from_cursor_past_end_returns_error() {
+    let mut cursor = Cursor::new(&b"\x0a\x00\x00"[..]);
+    cursor.set_position(10);
+    assert!(matches!(
+        from_cursor::<Inner>(&mut cursor),
+        Err(Error::NoDataRemaining {
+            requested: 1,
+            available: 0
+        })
+    ));
+    assert!(matches!(
+        from_cursor_unnamed::<Inner>(&mut cursor),
+        Err(Error::NoDataRemaining {
+            requested: 1,
+            available: 0
+        })
+    ));
 }

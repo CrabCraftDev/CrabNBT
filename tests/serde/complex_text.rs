@@ -41,10 +41,10 @@ pub fn test_complex_text() {
         }],
     };
 
-    let mut text = to_bytes_unnamed(&data).unwrap();
-    let serialized: Text = from_bytes_unnamed(&mut text).unwrap();
+    let text = to_bytes_unnamed(&data).unwrap();
+    let serialized: Text = from_bytes_unnamed(&text).unwrap();
     assert_eq!(serialized, data);
 
-    let mut text = to_bytes_unnamed(&data).unwrap();
-    assert!(Nbt::read_unnamed(&mut text).is_ok())
+    let text = to_bytes_unnamed(&data).unwrap();
+    assert!(Nbt::read_unnamed(&text).is_ok())
 }

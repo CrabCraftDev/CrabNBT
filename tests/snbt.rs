@@ -1,4 +1,3 @@
-use bytes::Bytes;
 use crab_nbt::{nbt, NbtTag};
 
 #[test]
@@ -11,7 +10,7 @@ fn compound_with_basic_numbers() {
 #[test]
 fn byte_array() {
     let test_string = "[B; 45B, -37B, 111B, -90B]";
-    let nbt = NbtTag::ByteArray(Bytes::from(vec![45, 219, 111, 166]));
+    let nbt = NbtTag::ByteArray(vec![45, 219, 111, 166]);
     assert_eq!(nbt.to_string(), test_string)
 }
 

@@ -1,8 +1,9 @@
 use std::fmt::{self, Display, Formatter};
 
-use crate::error::Error;
-use bytes::{Buf, BufMut, BytesMut};
+use crate::{error::Error, nbt::utils::slice_cursor::BinarySliceCursor};
 use simd_cesu8::decode;
+
+pub(crate) mod slice_cursor;
 
 pub const END_ID: u8 = 0;
 pub const BYTE_ID: u8 = 1;
@@ -18,41 +19,51 @@ pub const COMPOUND_ID: u8 = 10;
 pub const INT_ARRAY_ID: u8 = 11;
 pub const LONG_ARRAY_ID: u8 = 12;
 
-pub fn get_nbt_string(bytes: &mut impl Buf) -> Result<String, Error> {
-    let len = bytes.try_get_u16()? as usize;
-    let string_bytes = bytes.copy_to_bytes(len);
-    let string = decode(&string_bytes).map_err(|_| Error::InvalidJavaString)?;
-    Ok(string.to_string())
+pub fn get_nbt_string(bytes: &mut BinarySliceCursor) -> Result<String, Error> {
+    let len = bytes.read_u16_be()? as usize;
+    let string_bytes = bytes.read(len)?;
+    decode(string_bytes)
+        .as_deref()
+        .map(ToOwned::to_owned)
+        .map_err(|_| Error::InvalidJavaString)
 }
 
-pub fn serialize_str_into(s: &str, bytes: &mut BytesMut) {
-    if s.is_empty() {
-        bytes.put_u16(0);
-        return;
-    }
-
-    let java_string = simd_cesu8::encode(s);
-    bytes.put_u16(java_string.len() as u16);
-    bytes.put_slice(&java_string);
+pub fn serialize_str_into(s: &str, bytes: &mut Vec<u8>) {
+    bytes.extend_from_slice(&[0, 0]);
+    let len_before = bytes.len();
+    simd_cesu8::encode_into(s, bytes);
+    let len_after = bytes.len();
+    let len_written = &((len_after - len_before) as u16).to_be_bytes();
+    bytes[len_before - 2] = len_written[0];
+    bytes[len_before - 1] = len_written[1];
 }
 
 // This can be improved once rust-lang/rust#132980 is resolved:
 // Instead of passing `BYTES` manually, we could use const generics, e.g. `size_of::<T>()`.
 pub(crate) fn read_array<T, const N: usize, F>(
-    bytes: &mut impl Buf,
+    bytes: &mut BinarySliceCursor,
     len: usize,
     from_be: F,
-) -> Vec<T>
+) -> Result<Vec<T>, Error>
 where
     F: Fn([u8; N]) -> T,
 {
-    bytes
-        .copy_to_bytes(len * N)
-        .as_chunks::<N>()
-        .0
-        .iter()
-        .map(|chunk| from_be(*chunk))
-        .collect()
+    let chunks: &[[u8; N]] = bytes.read(len * N)?.as_chunks::<N>().0;
+    if chunks.len() != len {
+        core::hint::cold_path();
+        panic!(
+            "Unexpectedly got {} chunks instead of {} chunks",
+            chunks.len(),
+            len
+        );
+    }
+
+    let mut out = Vec::with_capacity(len);
+    for chunk in chunks {
+        out.push(from_be(*chunk));
+    }
+
+    Ok(out)
 }
 
 /// like [T]::join, but allowing for formatting

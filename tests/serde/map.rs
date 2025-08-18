@@ -23,7 +23,7 @@ fn test_map_cycle() {
             method: 0,
         },
     };
-    let mut bytes = to_bytes_unnamed(&test).unwrap();
-    let result: Text = from_bytes_unnamed(&mut bytes).unwrap();
+    let bytes = to_bytes_unnamed(&test).unwrap();
+    let result: Text = from_bytes_unnamed(&bytes).unwrap();
     assert_eq!(result, test);
 }
