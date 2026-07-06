@@ -115,12 +115,39 @@ impl NbtTag {
             }
             NbtTag::String(string) => serialize_str_into(string, bytes),
             NbtTag::List(list) => {
-                bytes.extend_from_slice(
-                    &(list.first().unwrap_or(&NbtTag::End).get_type_id()).to_be_bytes(),
-                );
-                bytes.extend_from_slice(&(list.len() as i32).to_be_bytes());
-                for nbt_tag in list {
-                    nbt_tag.serialize_data_into(bytes);
+                let ty = list
+                    .first()
+                    .map(|e| e.get_type_id())
+                    .unwrap_or(NbtTag::End.get_type_id());
+
+                let mut homogeneous = true;
+                for element in list {
+                    if element.get_type_id() != ty {
+                        homogeneous = false;
+                    }
+                }
+
+                if homogeneous {
+                    bytes.extend_from_slice(&(ty).to_be_bytes());
+                    bytes.extend_from_slice(&(list.len() as i32).to_be_bytes());
+                    for tag in list {
+                        tag.serialize_data_into(bytes);
+                    }
+                } else {
+                    bytes.extend_from_slice(&(COMPOUND_ID).to_be_bytes());
+                    bytes.extend_from_slice(&(list.len() as i32).to_be_bytes());
+                    for tag in list {
+                        match tag {
+                            NbtTag::Compound(_) => tag.serialize_data_into(bytes),
+                            value => {
+                                // Manually serialize value as a Compound, to avoid a Clone
+                                bytes.extend_from_slice(&(value.get_type_id()).to_be_bytes());
+                                bytes.extend_from_slice(&(0_u16).to_be_bytes()); // Empty string key
+                                value.serialize_data_into(bytes);
+                                bytes.extend_from_slice(&(END_ID).to_be_bytes());
+                            }
+                        }
+                    }
                 }
             }
             NbtTag::Compound(compound) => compound.serialize_content_into(bytes),
@@ -238,11 +265,37 @@ impl NbtTag {
                 let tag_type_id = bytes.read_u8()?;
                 let len = bytes.read_i32_be()?;
                 let mut list = Vec::with_capacity(len as usize);
+                let mut all_compounds = len != 0;
+                let mut any_singletons = false;
+
                 for _ in 0..len {
                     let tag = NbtTag::deserialize_data_internal(bytes, tag_type_id)?;
-                    assert_eq!(tag.get_type_id(), tag_type_id);
+                    if tag.get_type_id() != tag_type_id {
+                        return Err(Error::ListDifferentType);
+                    }
+
+                    if let NbtTag::Compound(compound) = &tag {
+                        if !any_singletons && compound.is_wrapper() {
+                            any_singletons = true;
+                        }
+                    } else {
+                        all_compounds = false;
+                    }
+
                     list.push(tag);
                 }
+
+                if all_compounds && any_singletons {
+                    for tag in &mut list {
+                        match tag {
+                            NbtTag::Compound(ref mut compound) if compound.is_wrapper() => {
+                                *tag = compound.child_tags.remove(0).1;
+                            }
+                            _ => (),
+                        }
+                    }
+                }
+
                 Ok(NbtTag::List(list))
             }
             COMPOUND_ID => Ok(NbtTag::Compound(NbtCompound::deserialize_content_internal(
