@@ -54,11 +54,8 @@ impl NbtCompound {
 
             let name = get_nbt_string(bytes)?.to_string();
 
-            if let Ok(tag) = NbtTag::deserialize_data_internal(bytes, tag_id) {
-                compound.put(name, tag);
-            } else {
-                break;
-            }
+            let tag = NbtTag::deserialize_data_internal(bytes, tag_id)?;
+            compound.put(name, tag);
         }
 
         Ok(compound)
