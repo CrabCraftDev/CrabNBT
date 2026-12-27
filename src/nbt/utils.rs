@@ -21,6 +21,20 @@ pub const COMPOUND_ID: u8 = 10;
 pub const INT_ARRAY_ID: u8 = 11;
 pub const LONG_ARRAY_ID: u8 = 12;
 
+/// Size of the type-id byte preceding a tag (e.g. the root compound tag,
+/// or a named child tag inside a compound).
+pub(crate) const TAG_TYPE_ID_SIZE: usize = size_of::<u8>();
+/// Size of the `End` tag id byte that terminates a compound's contents.
+pub(crate) const END_TAG_SIZE: usize = TAG_TYPE_ID_SIZE;
+/// Size of the length prefix preceding a string payload or a tag name.
+pub(crate) const STRING_LENGTH_PREFIX_SIZE: usize = size_of::<u16>();
+/// Size of the length prefix preceding an array or list payload: the
+/// element/byte count stored as an `i32`.
+pub(crate) const ARRAY_LENGTH_PREFIX_SIZE: usize = size_of::<i32>();
+/// Size of a list header: its element type-id byte followed by its
+/// [`ARRAY_LENGTH_PREFIX_SIZE`].
+pub(crate) const LIST_HEADER_SIZE: usize = TAG_TYPE_ID_SIZE + ARRAY_LENGTH_PREFIX_SIZE;
+
 pub fn get_nbt_string<'a>(bytes: &'a mut BinarySliceCursor) -> Result<Cow<'a, str>, Error> {
     let len = bytes.read_u16_be()? as usize;
     let string_bytes = bytes.read(len)?;

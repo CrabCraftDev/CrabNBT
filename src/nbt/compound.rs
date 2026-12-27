@@ -1,7 +1,9 @@
 use crate::nbt::utils::{escape_name, join_formatted, serialize_str_into};
 use crate::{error::Error, nbt::slice_cursor::BinarySliceCursor, Nbt};
 use crab_nbt::nbt::tag::NbtTag;
-use crab_nbt::nbt::utils::{get_nbt_string, END_ID};
+use crab_nbt::nbt::utils::{
+    get_nbt_string, END_ID, END_TAG_SIZE, STRING_LENGTH_PREFIX_SIZE, TAG_TYPE_ID_SIZE,
+};
 use derive_more::Into;
 use std::fmt::{self, Debug, Display, Formatter};
 use std::io::{Cursor, Write};
@@ -72,9 +74,12 @@ impl NbtCompound {
             .iter()
             .map(|(s, t)| {
                 let hint = NbtTag::size_hint(t);
-                (1 + 2 + s.len() + hint.0, 1 + 2 + s.len() * 2 + hint.1)
+                (
+                    TAG_TYPE_ID_SIZE + STRING_LENGTH_PREFIX_SIZE + s.len() + hint.0,
+                    TAG_TYPE_ID_SIZE + STRING_LENGTH_PREFIX_SIZE + s.len() * 2 + hint.1,
+                )
             })
-            .fold((1, 1), |a, b| (a.0 + b.0, a.1 + b.1))
+            .fold((END_TAG_SIZE, END_TAG_SIZE), |a, b| (a.0 + b.0, a.1 + b.1))
     }
 
     pub fn serialize_content_to_writer<W: Write>(&self, mut writer: W) -> Result<(), Error> {

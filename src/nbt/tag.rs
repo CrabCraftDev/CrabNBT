@@ -152,14 +152,21 @@ impl NbtTag {
             NbtTag::Long(_) => same(8),
             NbtTag::Float(_) => same(4),
             NbtTag::Double(_) => same(8),
-            NbtTag::ByteArray(bytes) => same(4 + bytes.len()),
-            NbtTag::IntArray(items) => same(4 + items.len() * 4),
-            NbtTag::LongArray(items) => same(4 + items.len() * 8),
+            NbtTag::ByteArray(bytes) => same(ARRAY_LENGTH_PREFIX_SIZE + bytes.len()),
+            NbtTag::IntArray(items) => {
+                same(ARRAY_LENGTH_PREFIX_SIZE + items.len() * size_of::<i32>())
+            }
+            NbtTag::LongArray(items) => {
+                same(ARRAY_LENGTH_PREFIX_SIZE + items.len() * size_of::<i64>())
+            }
             NbtTag::List(nbt_tags) => nbt_tags
                 .iter()
                 .map(NbtTag::size_hint)
-                .fold(same(5), |a, b| (a.0 + b.0, a.1 + b.1)),
-            NbtTag::String(s) => (2 + s.len(), 2 + s.len() * 2),
+                .fold(same(LIST_HEADER_SIZE), |a, b| (a.0 + b.0, a.1 + b.1)),
+            NbtTag::String(s) => (
+                STRING_LENGTH_PREFIX_SIZE + s.len(),
+                STRING_LENGTH_PREFIX_SIZE + s.len() * 2,
+            ),
             NbtTag::Compound(compound) => compound.size_hint(),
         }
     }
