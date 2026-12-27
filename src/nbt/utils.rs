@@ -61,7 +61,8 @@ pub(crate) fn read_array<T, const N: usize, F>(
 where
     F: Fn([u8; N]) -> T,
 {
-    let chunks: &[[u8; N]] = bytes.read(len * N)?.as_chunks::<N>().0;
+    // Saturating so an overflowing length errors in `read` instead of wrapping
+    let chunks: &[[u8; N]] = bytes.read(len.saturating_mul(N))?.as_chunks::<N>().0;
     if chunks.len() != len {
         core::hint::cold_path();
         panic!(

@@ -120,6 +120,23 @@ fn from_cursor_error_advances_position() {
 }
 
 #[test]
+fn deserialize_negative_list_len() {
+    #[derive(Deserialize, Debug)]
+    struct WithList {
+        #[allow(dead_code)]
+        list: Vec<i32>,
+    }
+
+    // Unnamed root compound with a "list" field: int (3) list of length -1
+    let mut bytes = vec![0x0a, 0x09, 0x00, 0x04];
+    bytes.extend_from_slice(b"list");
+    bytes.push(0x03);
+    bytes.extend_from_slice(&(-1_i32).to_be_bytes());
+    bytes.push(0x00);
+    assert!(from_bytes_unnamed::<WithList>(&bytes).is_err());
+}
+
+#[test]
 fn from_cursor_past_end_returns_error() {
     let mut cursor = Cursor::new(&b"\x0a\x00\x00"[..]);
     cursor.set_position(10);

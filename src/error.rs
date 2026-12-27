@@ -25,6 +25,8 @@ pub enum Error {
     Io(#[from] io::Error),
     #[error("Cannot skip {amount} bytes, only {available} bytes are remaining in the buffer")]
     InvalidSkip { amount: usize, available: usize },
+    #[error("Received a negative length/value in NBT data: {0}")]
+    InvalidLength(i32),
 }
 
 #[cfg(feature = "serde")]

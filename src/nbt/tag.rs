@@ -254,7 +254,8 @@ impl NbtTag {
                 Ok(NbtTag::Double(double))
             }
             BYTE_ARRAY_ID => {
-                let len = bytes.read_i32_be()? as usize;
+                let raw_len = bytes.read_i32_be()?;
+                let len = usize::try_from(raw_len).map_err(|_| Error::InvalidLength(raw_len))?;
                 let byte_array = bytes.read(len)?.to_vec();
                 Ok(NbtTag::ByteArray(byte_array))
             }
@@ -262,7 +263,14 @@ impl NbtTag {
             LIST_ID => {
                 let tag_type_id = bytes.read_u8()?;
                 let len = bytes.read_i32_be()?;
-                let mut list = Vec::with_capacity(len as usize);
+                if len < 0 {
+                    return Err(Error::InvalidLength(len));
+                }
+                // Don't trust the declared length for preallocation: cap the
+                // capacity at what's actually left in the input so a bogus
+                // header can't force a huge allocation. The Vec grows as
+                // elements are really read.
+                let mut list = Vec::with_capacity((len as usize).min(bytes.remaining()));
                 let mut all_compounds = len != 0;
                 let mut any_singletons = false;
 
@@ -299,14 +307,16 @@ impl NbtTag {
             INT_ARRAY_ID => {
                 const BYTES: usize = size_of::<i32>();
 
-                let len = bytes.read_i32_be()? as usize;
+                let raw_len = bytes.read_i32_be()?;
+                let len = usize::try_from(raw_len).map_err(|_| Error::InvalidLength(raw_len))?;
                 let numbers = read_array::<i32, BYTES, _>(bytes, len, i32::from_be_bytes)?;
                 Ok(NbtTag::IntArray(numbers))
             }
             LONG_ARRAY_ID => {
                 const BYTES: usize = size_of::<i64>();
 
-                let len = bytes.read_i32_be()? as usize;
+                let raw_len = bytes.read_i32_be()?;
+                let len = usize::try_from(raw_len).map_err(|_| Error::InvalidLength(raw_len))?;
                 let numbers = read_array::<i64, BYTES, _>(bytes, len, i64::from_be_bytes)?;
                 Ok(NbtTag::LongArray(numbers))
             }

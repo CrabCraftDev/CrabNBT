@@ -78,3 +78,52 @@ fn nested_tag_compounds() {
 fn deserialize_empty() {
     assert!(NbtTag::deserialize(&[]).is_err());
 }
+
+fn tag_with_len(tag_id: u8, len: i32) -> Vec<u8> {
+    let mut bytes = vec![tag_id];
+    bytes.extend_from_slice(&len.to_be_bytes());
+    bytes
+}
+
+#[test]
+fn deserialize_negative_byte_array_len() {
+    // Byte array tag (7) with length -1 must error, not panic
+    assert!(NbtTag::deserialize(&tag_with_len(7, -1)).is_err());
+}
+
+#[test]
+fn deserialize_negative_int_array_len() {
+    // Int array tag (11) with length -1 must error, not panic
+    assert!(NbtTag::deserialize(&tag_with_len(11, -1)).is_err());
+}
+
+#[test]
+fn deserialize_negative_long_array_len() {
+    // Long array tag (12) with length -1 must error, not panic
+    assert!(NbtTag::deserialize(&tag_with_len(12, -1)).is_err());
+}
+
+#[test]
+fn deserialize_negative_list_len() {
+    // List tag (9) of bytes (1) with length -1 must error, not panic
+    let mut bytes = vec![9, 1];
+    bytes.extend_from_slice(&(-1_i32).to_be_bytes());
+    assert!(NbtTag::deserialize(&bytes).is_err());
+}
+
+#[test]
+fn deserialize_oversized_array_len() {
+    // Declared lengths far beyond the remaining input must error, not panic
+    assert!(NbtTag::deserialize(&tag_with_len(7, i32::MAX)).is_err());
+    assert!(NbtTag::deserialize(&tag_with_len(11, i32::MAX)).is_err());
+    assert!(NbtTag::deserialize(&tag_with_len(12, i32::MAX)).is_err());
+}
+
+#[test]
+fn deserialize_oversized_list_len() {
+    // A huge declared list length with no elements behind it must error
+    // quickly instead of preallocating for the claimed length
+    let mut bytes = vec![9, 1];
+    bytes.extend_from_slice(&i32::MAX.to_be_bytes());
+    assert!(NbtTag::deserialize(&bytes).is_err());
+}

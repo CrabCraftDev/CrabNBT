@@ -31,7 +31,7 @@ impl<'a> BinarySliceCursor<'a> {
     // Remove cfg if you need this
     #[cfg(feature = "serde")]
     pub fn skip(&mut self, amount: usize) -> Result<(), Error> {
-        let available = self.inner.len() - self.pos;
+        let available = self.remaining();
         if amount > available {
             return Err(Error::InvalidSkip { amount, available });
         }
@@ -43,19 +43,25 @@ impl<'a> BinarySliceCursor<'a> {
         self.pos < self.inner.len()
     }
 
+    pub fn remaining(&self) -> usize {
+        self.inner.len().saturating_sub(self.pos)
+    }
+
     /// Reads `count` bytes as a slice
     pub fn read(&mut self, count: usize) -> Result<&[u8], Error> {
         let len = self.inner.len();
-        let end_index = self.pos + count;
+        // `checked_add` guards against `count` values (e.g. from a negative
+        // length cast to `usize`) that would overflow and wrap around
+        let end_index = self.pos.checked_add(count);
         // end_index is not inclusive
-        if end_index <= len {
+        if let Some(end_index) = end_index.filter(|end| *end <= len) {
             let slice = &self.inner[self.pos..end_index];
-            self.pos += count;
+            self.pos = end_index;
             Ok(slice)
         } else {
             Err(Error::NoDataRemaining {
                 requested: count,
-                available: self.inner.len() - self.pos,
+                available: self.remaining(),
             })
         }
     }

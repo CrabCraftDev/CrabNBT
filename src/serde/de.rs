@@ -98,6 +98,9 @@ impl<'de> de::Deserializer<'de> for &mut Deserializer<'de> {
             LIST_ID => {
                 let list_type = self.input.read_u8()?;
                 let remaining_values = self.input.read_i32_be()?;
+                if remaining_values < 0 {
+                    return Err(Error::InvalidLength(remaining_values));
+                }
                 return visitor.visit_seq(ListAccess {
                     de: self,
                     list_type,
@@ -267,6 +270,8 @@ impl<'de> SeqAccess<'de> for ListAccess<'_, 'de> {
     }
 
     fn size_hint(&self) -> Option<usize> {
-        Some(self.remaining_values as usize)
+        // Clamp to bytes actually remaining so a bogus declared length can't
+        // make visitors preallocate huge buffers; it is only a hint.
+        Some((self.remaining_values.max(0) as usize).min(self.de.input.remaining()))
     }
 }
