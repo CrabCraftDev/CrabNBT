@@ -1,55 +1,47 @@
 use crab_nbt::{NbtCompound, NbtTag};
 
-#[allow(clippy::perf)]
+#[track_caller]
+fn assert_round_trip(tag: &NbtTag) {
+    let serialized = tag.serialize();
+    let deserialized = NbtTag::deserialize(&serialized).expect("list did not survive round trip");
+    assert_eq!(&deserialized, tag);
+}
+
 #[test]
-fn list_types() {
-    let empty: Vec<NbtTag> = Vec::new();
-    let mut iter = empty.clone().into_iter();
-    assert_eq!(iter.next(), None);
+fn empty_list() {
+    assert_round_trip(&NbtTag::List(vec![]));
+}
 
-    let mut homogeneous = Vec::new();
-    homogeneous.push(1.into());
-    homogeneous.push(2.into());
-    homogeneous.push(3.into());
-    let mut iter = homogeneous.iter();
-    assert_eq!(iter.next(), Some(&1.into()));
-    assert_eq!(iter.next(), Some(&2.into()));
-    assert_eq!(iter.next(), Some(&3.into()));
-    assert_eq!(iter.next(), None);
+#[test]
+fn homogeneous_list() {
+    assert_round_trip(&NbtTag::List(vec![1.into(), 2.into(), 3.into()]));
+}
 
-    let serialized = NbtTag::List(homogeneous).serialize();
-    let Ok(NbtTag::List(homogeneous)) = NbtTag::deserialize(&serialized) else {
-        panic!("homogeneous list did not survive round trip");
-    };
-
-    let mut heterogeneous = homogeneous.clone();
-    heterogeneous.push("four".into());
-    heterogeneous.push(vec![5].into());
-    heterogeneous.push(
+#[test]
+fn heterogeneous_list() {
+    assert_round_trip(&NbtTag::List(vec![
+        1.into(),
+        2.into(),
+        3.into(),
+        "four".into(),
+        vec![5].into(),
         NbtCompound {
             child_tags: vec![("six".into(), 7.into())],
         }
         .into(),
-    );
-    let mut iter = heterogeneous.iter();
-    assert_eq!(iter.next(), Some(&1.into()));
-    assert_eq!(iter.next(), Some(&2.into()));
-    assert_eq!(iter.next(), Some(&3.into()));
-    assert_eq!(iter.next(), Some(&"four".into()));
-    assert_eq!(iter.next(), Some(&vec![5].into()));
-    assert_eq!(
-        iter.next(),
-        Some(
-            &NbtCompound {
-                child_tags: vec![("six".into(), 7.into())]
-            }
-            .into()
-        )
-    );
-    assert_eq!(iter.next(), None);
+    ]));
+}
 
-    let serialized = NbtTag::List(heterogeneous).serialize();
-    let Ok(NbtTag::List(_heterogeneous)) = NbtTag::deserialize(&serialized) else {
-        panic!("heterogeneous list did not survive round trip");
-    };
+#[test]
+fn compound_wrapper_in_list() {
+    let wrapped_compound = NbtTag::Compound(NbtCompound::wrap(NbtTag::Int(1)));
+    let plain_compound = NbtTag::Compound(NbtCompound {
+        child_tags: vec![("six".into(), 7.into())],
+    });
+
+    assert_round_trip(&NbtTag::List(vec![
+        wrapped_compound.clone(),
+        plain_compound,
+    ]));
+    assert_round_trip(&NbtTag::List(vec![wrapped_compound]));
 }

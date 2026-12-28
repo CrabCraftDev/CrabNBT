@@ -115,14 +115,15 @@ impl NbtTag {
             }
             NbtTag::String(string) => serialize_str_into(string, bytes),
             NbtTag::List(list) => {
-                let ty = list
-                    .first()
-                    .map(|e| e.get_type_id())
-                    .unwrap_or(NbtTag::End.get_type_id());
+                let ty = list.first().map_or(END_ID, NbtTag::get_type_id);
 
-                let homogeneous = list.iter().skip(1).all(|e| e.get_type_id() == ty);
+                // Wrapper-shaped compounds are indistinguishable from the empty-key
+                // wrappers used for heterogeneous lists, so they must be escaped too.
+                let needs_wrappers = list.iter().any(|tag| {
+                    tag.get_type_id() != ty || matches!(tag, NbtTag::Compound(c) if c.is_wrapper())
+                });
 
-                if homogeneous {
+                if !needs_wrappers {
                     bytes.extend_from_slice(&(ty).to_be_bytes());
                     bytes.extend_from_slice(&(list.len() as i32).to_be_bytes());
                     for tag in list {
@@ -133,7 +134,9 @@ impl NbtTag {
                     bytes.extend_from_slice(&(list.len() as i32).to_be_bytes());
                     for tag in list {
                         match tag {
-                            NbtTag::Compound(_) => tag.serialize_data_into(bytes),
+                            NbtTag::Compound(compound) if !compound.is_wrapper() => {
+                                compound.serialize_content_into(bytes);
+                            }
                             value => {
                                 // Manually serialize value as a Compound, to avoid a Clone
                                 bytes.extend_from_slice(&(value.get_type_id()).to_be_bytes());
