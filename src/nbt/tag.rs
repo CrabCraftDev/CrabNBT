@@ -120,12 +120,7 @@ impl NbtTag {
                     .map(|e| e.get_type_id())
                     .unwrap_or(NbtTag::End.get_type_id());
 
-                let mut homogeneous = true;
-                for element in list {
-                    if element.get_type_id() != ty {
-                        homogeneous = false;
-                    }
-                }
+                let homogeneous = list.iter().skip(1).all(|e| e.get_type_id() == ty);
 
                 if homogeneous {
                     bytes.extend_from_slice(&(ty).to_be_bytes());
@@ -270,9 +265,6 @@ impl NbtTag {
 
                 for _ in 0..len {
                     let tag = NbtTag::deserialize_data_internal(bytes, tag_type_id)?;
-                    if tag.get_type_id() != tag_type_id {
-                        return Err(Error::ListDifferentType);
-                    }
 
                     if let NbtTag::Compound(compound) = &tag {
                         if !any_singletons && compound.is_wrapper() {
